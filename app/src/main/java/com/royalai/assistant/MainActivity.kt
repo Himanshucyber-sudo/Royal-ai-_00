@@ -9,6 +9,8 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -21,9 +23,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         status = findViewById(R.id.statusText)
         tts = TextToSpeech(this, this)
         findViewById<Button>(R.id.listenButton).setOnClickListener { listen() }
-        findViewById<Button>(R.id.helpButton).setOnClickListener {
-            reply("Namaste! Main Royal AI hoon. Mic dabakar command boliye.")
-        }
+        findViewById<Button>(R.id.helpButton).setOnClickListener { showHelp() }
         status.text = "Namaste! Main Royal AI hoon."
     }
 
@@ -57,17 +57,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun handleCommand(command: String) {
         when {
-            "time" in command || "समय" in command -> reply("Abhi " + java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date()) + " baje hain.")
-            "date" in command || "तारीख" in command -> reply("Aaj " + java.text.SimpleDateFormat("dd MMMM yyyy", Locale("hi", "IN")).format(java.util.Date()) + " hai.")
-            "youtube" in command -> openApp("com.google.android.youtube", "YouTube")
-            "whatsapp" in command -> openApp("com.whatsapp", "WhatsApp")
-            "camera" in command || "कैमरा" in command -> {
+            listOf("time", "समय", "टाइम", "kitne baje").any { it in command } ->
+                reply("Abhi " + SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()) + " baje hain.")
+            listOf("date", "तारीख", "tarikh", "आज कौन सा दिन").any { it in command } ->
+                reply("Aaj " + SimpleDateFormat("dd MMMM yyyy", Locale("hi", "IN")).format(Date()) + " hai.")
+            listOf("tumhara naam", "aapka naam", "naam kya", "your name", "who are you", "kaun ho", "कौन हो", "नाम क्या").any { it in command } ->
+                reply("Mera naam Royal AI hai. Main aapka voice assistant hoon.")
+            listOf("kya kar sakte", "kya kar sakti", "help", "madad", "commands", "क्या कर सकते").any { it in command } -> showHelp()
+            listOf("youtube", "यूट्यूब").any { it in command } -> openApp("com.google.android.youtube", "YouTube")
+            listOf("whatsapp", "व्हाट्सएप").any { it in command } -> openApp("com.whatsapp", "WhatsApp")
+            listOf("camera", "कैमरा").any { it in command } -> {
                 try { startActivity(Intent("android.media.action.IMAGE_CAPTURE")) }
                 catch (_: Exception) { reply("Camera nahi khul paaya.") }
             }
-            "hello" in command || "नमस्ते" in command || "hi" in command -> reply("Namaste! Main aapka Royal AI assistant hoon.")
-            else -> reply("Ye command abhi mere starter version mein available nahi hai.")
+            listOf("chrome", "browser", "ब्राउज़र").any { it in command } -> openApp("com.android.chrome", "Chrome")
+            listOf("hello", "नमस्ते", "namaste", "hi", "हेलो").any { it in command } ->
+                reply("Namaste! Main Royal AI hoon. Aap mujhse mera naam, samay, tareekh pooch sakte hain ya YouTube, WhatsApp aur camera kholne ko keh sakte hain.")
+            else -> reply("Maaf kijiye, ye command abhi mujhe samajh nahi aayi. Help dabakar supported commands suniye.")
         }
+    }
+
+    private fun showHelp() {
+        reply("Aap bol sakte hain: Royal, tumhara naam kya hai; abhi kitne baje hain; aaj ki tareekh kya hai; YouTube kholo; WhatsApp kholo; camera kholo; ya Chrome kholo.")
     }
 
     private fun openApp(packageName: String, label: String) {
