@@ -16,6 +16,8 @@ import java.util.Locale
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var tts: TextToSpeech
+    private var voiceReady = false
+    private var voiceName = "Device Hindi voice"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,11 +26,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         findViewById<Button>(R.id.listenButton).setOnClickListener { listen() }
         findViewById<Button>(R.id.helpButton).setOnClickListener { showHelp() }
+        findViewById<Button>(R.id.voicePreviewButton).setOnClickListener { previewVoice() }
         status.text = "Namaste! Main Royal AI hoon."
     }
 
     override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) tts.language = Locale("hi", "IN")
+        if (result == TextToSpeech.SUCCESS) {
+            val hindiVoices = tts.voices.orEmpty().filter {
+                it.locale.language.equals("hi", true) && it.locale.country.equals("IN", true)
+            }
+            // Try Google's commonly used "hia" Hindi voice ID first.
+            // Android does not expose voice gender; listen to confirm.
+            val candidate = hindiVoices.firstOrNull {
+                it.name.contains("female", true) || it.name.contains("hia", true)
+            } ?: hindiVoices.firstOrNull { !it.isNetworkConnectionRequired }
+                ?: hindiVoices.firstOrNull()
+            if (candidate != null) {
+                tts.voice = candidate
+                voiceName = candidate.name
+            } else {
+                tts.language = Locale("hi", "IN")
+            }
+            tts.setSpeechRate(0.92f)
+            tts.setPitch(1.05f)
+            voiceReady = true
+            status.text = "Royal AI ready hai. Female voice preview sunne ke liye button dabayein."
+        } else {
+            status.text = "Text-to-speech start nahi hua. Phone ki TTS settings check karein."
+        }
+    }
+
+    private fun previewVoice() {
+        if (!voiceReady) {
+            status.text = "Voice load ho rahi hai. Thodi der baad try karein."
+            return
+        }
+        status.text = "Voice preview: $voiceName"
+        val sample = "Namaste Himanshu! Main Royal AI hoon, aapki personal assistant. Bataiye, main aapki kya madad kar sakti hoon?"
+        tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "royal_voice_preview")
     }
 
     private fun listen() {
@@ -62,7 +97,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             listOf("date", "तारीख", "tarikh", "आज कौन सा दिन").any { it in command } ->
                 reply("Aaj " + SimpleDateFormat("dd MMMM yyyy", Locale("hi", "IN")).format(Date()) + " hai.")
             listOf("tumhara naam", "aapka naam", "naam kya", "your name", "who are you", "kaun ho", "कौन हो", "नाम क्या").any { it in command } ->
-                reply("Mera naam Royal AI hai. Main aapka voice assistant hoon.")
+                reply("Mera naam Royal AI hai. Main aapki personal assistant hoon.")
             listOf("kya kar sakte", "kya kar sakti", "help", "madad", "commands", "क्या कर सकते").any { it in command } -> showHelp()
             listOf("youtube", "यूट्यूब").any { it in command } -> openApp("com.google.android.youtube", "YouTube")
             listOf("whatsapp", "व्हाट्सएप").any { it in command } -> openApp("com.whatsapp", "WhatsApp")
@@ -88,7 +123,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun reply(message: String) {
         status.text = message
-        if (::tts.isInitialized) tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "royal_reply")
+        if (voiceReady) tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "royal_reply")
     }
 
     override fun onDestroy() {
